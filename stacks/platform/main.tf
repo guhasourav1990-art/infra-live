@@ -14,7 +14,7 @@ locals {
 }
 
 module "network" {
-  source = "../../../terraform-modules/modules/aws/network"
+  source = "../../../Sourabh_tf/modules/aws/network"
 
   name        = var.name
   environment = var.environment
@@ -24,7 +24,7 @@ module "network" {
 }
 
 module "cluster" {
-  source = "../../../terraform-modules/modules/aws/kubernetes-cluster"
+  source = "../../../Sourabh_tf/modules/aws/kubernetes-cluster"
 
   name               = var.name
   environment        = var.environment
@@ -37,7 +37,7 @@ module "cluster" {
 }
 
 module "secrets" {
-  source = "../../../terraform-modules/modules/aws/secrets"
+  source = "../../../Sourabh_tf/modules/aws/secrets"
 
   name         = var.name
   environment  = var.environment
@@ -46,7 +46,7 @@ module "secrets" {
 }
 
 module "pipeline_identity" {
-  source = "../../../terraform-modules/modules/aws/identity-federation"
+  source = "../../../Sourabh_tf/modules/aws/identity-federation"
 
   name             = var.name
   environment      = var.environment

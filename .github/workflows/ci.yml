@@ -15,14 +15,8 @@ jobs:
       # Third-party actions are pinned to a commit, not a movable tag.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
-      # The stack references the modules repo as a sibling directory (see ADR 0002).
-      - name: Fetch modules repo next to this one
-        run: git clone --depth 1 "https://github.com/${{ github.repository_owner }}/terraform-modules.git" "$GITHUB_WORKSPACE/../terraform-modules"
-      - run: ./scripts/check.sh terraform
-
-  kubernetes:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - run: pip install checkov
-      - run: ./scripts/check.sh kubernetes
+      # The stacks reference the module library as a sibling directory (see ADR 0002).
+      - name: Fetch module library next to this repo
+        run: git clone --depth 1 "https://github.com/${{ github.repository_owner }}/Sourabh_tf.git" "$GITHUB_WORKSPACE/../Sourabh_tf"
+      - run: ./scripts/check.sh

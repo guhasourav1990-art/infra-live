@@ -5,7 +5,7 @@
 - **Last reviewed:** 2026-11-05
 
 ## Context
-The modules live in their own repository (`terraform-modules`). During local development, both repositories sit next to each other and must be testable without publishing anything.
+The modules live in their own repository (`Sourabh_tf`). During local development, both repositories sit next to each other and must be testable without publishing anything.
 
 ## Considered options
 1. **Pinned git tag from day one.** Correct for production, but cannot be used before the first push and slows the edit-test loop.
@@ -13,7 +13,7 @@ The modules live in their own repository (`terraform-modules`). During local dev
 3. **Vendor a copy of the modules.** Duplicates code; drift.
 
 ## Outcome
-The stack uses `../../../terraform-modules/modules/aws/<module>`. Before any real apply, each source is switched to a pinned release tag (`?ref=vX.Y.Z`), and CI refuses an unpinned source. Continuous integration clones the modules repository next to this one.
+The stack uses `../../../Sourabh_tf/modules/aws/<module>`. Before any real apply, each source is switched to a pinned release tag (`?ref=vX.Y.Z`), and CI refuses an unpinned source. Continuous integration clones the modules repository next to this one.
 
 ## Consequences
 - ✅ Edit a module and re-run the stack tests in seconds.
