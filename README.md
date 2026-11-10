@@ -1,72 +1,76 @@
 # infra-live
 
-The product-side infrastructure repo. **This is where a product team describes the infrastructure it needs, by calling modules from the shared library.** You never copy module code; you call it and pin a version.
+The **platform-owned live infrastructure**: what the platform team runs in the **platform account of each environment** (dev, stage, prod), on top of the accounts and shared network that [`aws-landing-zone`](https://github.com/guhasourav1990-art/aws-landing-zone) provides.
 
-| Repository | Role |
+> Product teams do **not** put their infrastructure here. They use [`example-product`](https://github.com/guhasourav1990-art/example-product) as the pattern. Original and generic; placeholder accounts and names only.
+
+## What this repository runs, per environment
+
+```mermaid
+flowchart LR
+    subgraph PLAT["Platform account (one per environment)"]
+      VPC["Shared VPC<br/>(from the landing zone)"]
+      STATE[("Terraform state bucket<br/>(from the landing zone)")]
+      HUB["Platform EKS cluster<br/>hosts the hub ArgoCD"]
+      REG[("Container registry<br/>one repository per product service")]
+      SEC["Secret containers · CI identity"]
+    end
+    subgraph PRODS["Product accounts, same environment"]
+      PC1["Product cluster A"]
+      PC2["Product cluster B"]
+    end
+    VPC -. "subnets" .-> HUB
+    HUB -- "manages" --> PC1
+    HUB -- "manages" --> PC2
+    PC1 -- "pulls images" --> REG
+    PC2 -- "pulls images" --> REG
+```
+
+| Owned here | Not owned here |
 |---|---|
-| [Sourabh_tf](../Sourabh_tf) | The module library (what you can ask for) |
-| **infra-live** (this repo) | Which modules each environment uses, and with which inputs |
-| [Sourabh_gitops](../Sourabh_gitops) | What runs on the platform (application manifests) |
-| [platform-architecture](../platform-architecture) | Why it is built this way |
+| Platform EKS cluster per environment (the hub) | Accounts, shared VPC, state buckets: [`aws-landing-zone`](https://github.com/guhasourav1990-art/aws-landing-zone) |
+| Container registry per environment, one repository per `<product>/<service>` | Product clusters, databases, queues: each product's own repository |
+| Platform secret containers, CI identity | What runs in the clusters: [`gitops-apps`](https://github.com/guhasourav1990-art/gitops-apps) |
+| | ArgoCD installation and add-ons: [`argocd-platform`](https://github.com/guhasourav1990-art/argocd-platform) |
 
-Original and generalized; example names only.
+## How it uses the central library
 
-## What you can ask for
+Every module is pulled from [`terraform-modules`](https://github.com/guhasourav1990-art/terraform-modules) **by release tag** (`?ref=v0.2.0`). There is no copy of module code here.
 
-Every module has a contract (`Sourabh_tf/contracts/<name>.md`) listing its inputs and outputs. AWS is implemented; Azure and GCP follow with the same contracts, so a product that moves cloud keeps the same call shape.
-
-| Need | Module | Gives you |
-|---|---|---|
-| A network | `network` | VPC, public and private subnets across zones, flow logs |
-| A Kubernetes cluster | `kubernetes-cluster` | Private-endpoint cluster, encrypted secrets, node group |
-| A database | `database` | PostgreSQL in private subnets, encrypted, service-managed admin password |
-| A queue | `queue` | Work queue plus dead-letter queue, encrypted |
-| File storage | `object-storage` | Private, versioned, encrypted bucket |
-| Image repositories | `container-registry` | Immutable tags, scan on push, clean-up |
-| Secrets | `secrets` | Encrypted empty containers; values are set out of band |
-| CI access to the cloud | `identity-federation` | Short-lived credentials for one exact pipeline, no stored keys |
-
-## How to onboard a product (five steps)
-
-1. **Copy the example.** `cp -R products/example-orders products/<your-product>` and rename the product in each `main.tf`.
-2. **Set your inputs** in `dev`, `stage` and `prod`: names, image list, database size, `team` and `cost-center` tags. Only inputs differ between environments; structure never does.
-3. **Wire the network.** Copy `vpc_id` and the private subnet ids from the platform stack outputs for that environment.
-4. **Check locally.** `scripts/check.sh` formats, validates, tests with a mocked cloud, and security-scans. No cloud account needed.
-5. **Open a pull request.** CI runs the same checks. A human reviews the plan. Prod is applied only from a protected pipeline environment under a change request.
-
-Need something no module offers? Ask for a module rather than writing raw resources here. The library is the paved road; raw resources in this repo are the exception and need a reason in the pull request.
-
-## What is here
+## Layout
 
 ```
-stacks/platform/       network + cluster + secrets + CI identity (shared by all products)
-stacks/product/        registry + storage + queue + database (what one product gets)
-envs/dev|stage|prod/   thin platform environments: only inputs differ
-products/<name>/<env>/ thin product environments: only inputs differ
-scripts/check.sh       one entry point for local and CI checks
+stacks/platform/       the wiring: hub cluster + registry + secrets + CI identity
+envs/dev|stage|prod/   thin: backend, provider role, inputs. Structure never differs.
 docs/adr/              decisions
+scripts/check.sh       fmt, validate, tests with a mocked cloud, security scan
 ```
 
-## Defaults you get for free
+## Products request their registry repositories here
 
-- Everything private and encrypted at rest; no public database or bucket exists as an option.
-- Prod gets a standby database zone, deletion protection and a final snapshot; dev stays cheap and disposable.
-- Names and tags follow one convention, so cost can be attributed to a team.
-- Admin passwords are generated by the service and never appear in code or state.
+1. Add the product to `image_repositories` in `envs/dev`, `envs/stage` and `envs/prod`:
+   ```hcl
+   image_repositories = {
+     orders  = ["api", "worker"]
+     billing = ["api"]
+   }
+   ```
+2. Open a pull request. The platform team reviews it. Merge creates `orders/api`, `orders/worker` and `billing/api` in each environment's registry, with immutable tags and scan on push.
+
+The same repository name exists in every environment, so promotion copies an image by name from the dev registry to stage, then prod.
 
 ## Verified status
 
 | Claim | Evidence | State |
 |---|---|---|
-| Both stacks and all environments are valid Terraform | `scripts/check.sh` | ✅ run locally |
-| Stack wiring behaves as designed (mocked cloud) | `terraform test` | ✅ run locally |
-| Security scan clean (documented skips only) | checkov | ✅ run locally |
-| CI workflow green on GitHub | none | 🎯 not yet pushed |
-| Applied to a real cloud account | none | 🎯 not done, not claimed |
+| Stack and all three environments validate, modules fetched by tag | `scripts/check.sh` | ✅ run locally |
+| Behaviour tests (registry per product, secrets, input validation) with a mocked cloud | `terraform test`, 4 tests | ✅ run locally |
+| Security scan clean (one documented skip: tags instead of commit hashes) | checkov | ✅ run locally |
+| CI green on GitHub | none | 🎯 not yet run (needs `MODULES_READ_TOKEN` while the module repo is private) |
+| Applied to a real AWS account | none | 🎯 not done, not claimed |
 
 ## Known gaps (on purpose, visible)
 
-- Modules are referenced as a sibling checkout until the library is published and tagged ([ADR 0002](docs/adr/0002-module-sources.md)). Real use pins `?ref=vX.Y.Z`.
-- No remote state backend is created here; bootstrapping state is a separate, deliberate step.
-- The network values in the product environments are placeholders until read from real platform outputs.
-- The same-plan-applied guarantee (saved plan reviewed, then applied) is a target for the pipeline.
+- **Placeholder subnet ids and accounts.** Real values come from the landing-zone outputs.
+- **The hub ArgoCD is not installed here.** This repository creates the cluster; installation lives in [`argocd-platform`](https://github.com/guhasourav1990-art/argocd-platform).
+- **Node groups, add-on IAM roles and cluster access entries** use the module defaults; production would tune them.

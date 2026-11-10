@@ -13,7 +13,7 @@ Dev, stage and prod must have the same shape so that promotion has no surprises.
 3. **One composition stack called by thin environment folders (chosen).** The stack holds the wiring; each environment holds only inputs.
 
 ## Outcome
-`stacks/platform` wires network, cluster, secrets and CI identity. `envs/<name>` call it with their own sizes, ranges and pipeline subject. Production differs only by inputs: more zones, a larger node pool, and a CI identity limited to the protected prod environment.
+`stacks/platform` wires the hub cluster, the environment registry, secret containers and the CI identity. `envs/<name>` call it with their own sizes and pipeline subject. Production differs only by inputs: a larger node pool and a CI identity limited to the protected prod environment.
 
 ## Consequences
 - A structural change is made once and reaches every environment through the normal promotion order.

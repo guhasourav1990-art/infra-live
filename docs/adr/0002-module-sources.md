@@ -1,20 +1,24 @@
-# ADR 0002: Module sources are a sibling checkout while local, pinned tags once published
+# ADR 0002: Modules are pulled by immutable release tag
 
-- **Status:** Accepted
+- **Status:** Accepted (replaces the earlier "sibling checkout while local" decision)
 - **Deciders:** Platform owner
-- **Last reviewed:** 2026-11-05
+- **Last reviewed:** 2026-11-10
 
 ## Context
-The modules live in their own repository (`Sourabh_tf`). During local development, both repositories sit next to each other and must be testable without publishing anything.
+The modules live in their own repository, `terraform-modules`, and are released as tags. The first version of this repository used a sibling folder so it could be tested before anything was published. That made the repository dependent on a particular folder layout on one machine.
 
 ## Considered options
-1. **Pinned git tag from day one.** Correct for production, but cannot be used before the first push and slows the edit-test loop.
-2. **Sibling relative path (chosen for now).** Fast loop; works offline.
-3. **Vendor a copy of the modules.** Duplicates code; drift.
+1. **Sibling relative path.** Fast loop, but the repository does not stand alone.
+2. **Pinned git tag (chosen).** Same as real use; every consumer sees the same code.
+3. **Pinned commit hash.** Strongest against a rewritten tag, harder to read.
+4. **Vendor a copy.** Drifts.
 
 ## Outcome
-The stack uses `../../../Sourabh_tf/modules/aws/<module>`. Before any real apply, each source is switched to a pinned release tag (`?ref=vX.Y.Z`), and CI refuses an unpinned source. Continuous integration clones the modules repository next to this one.
+Every module source is `git::https://…/terraform-modules.git//modules/aws/<module>?ref=vX.Y.Z`. An upgrade is a pull request that changes the tag and shows the plan. Tag protection in the module repository keeps published tags immutable.
 
 ## Consequences
-- ✅ Edit a module and re-run the stack tests in seconds.
-- ⚠️ This repository does not stand alone until the sources are pinned. Tracked as a target, not hidden.
+- ✅ The repository stands alone and behaves the same locally and in CI.
+- ✅ Upgrades are explicit, reviewed and reversible.
+- ⚠️ The module repository must be readable by CI. While it is private, CI needs a read-only token; once it is public, the token step is deleted.
+- ⚠️ A policy that wants commit hashes (`CKV_TF_1`) is skipped on purpose; teams with stricter supply-chain needs can pin hashes with the tag in a comment.
+- 🔁 Revisit when an automated bot can propose version bumps.

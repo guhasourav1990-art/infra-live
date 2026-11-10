@@ -6,17 +6,16 @@ variable "name" {
 variable "environment" {
   description = "dev, stage or prod."
   type        = string
+
+  validation {
+    condition     = contains(["dev", "stage", "prod"], var.environment)
+    error_message = "environment must be dev, stage or prod."
+  }
 }
 
-variable "cidr" {
-  description = "Address space for the environment network."
-  type        = string
-}
-
-variable "zone_count" {
-  description = "Zones to spread across."
-  type        = number
-  default     = 2
+variable "private_subnet_ids" {
+  description = "Private subnets of this environment's shared VPC. Output of the landing-zone platform stack."
+  type        = list(string)
 }
 
 variable "kubernetes_version" {
@@ -37,6 +36,12 @@ variable "node_max" {
 variable "node_desired" {
   type    = number
   default = 2
+}
+
+variable "image_repositories" {
+  description = "Product => services. Each service gets an image repository <product>/<service> in this environment's registry. Products request theirs by pull request."
+  type        = map(list(string))
+  default     = {}
 }
 
 variable "secret_names" {
