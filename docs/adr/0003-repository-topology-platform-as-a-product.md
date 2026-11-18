@@ -23,7 +23,6 @@ The platform is a product with internal customers. Different kinds of change hav
 | `platform-workflows` | platform | rarely: shared pipelines |
 | `gitops-apps` | product teams | many times a day: what runs |
 | `example-product` | platform, copied by teams | the pattern customers follow |
-| `platform-architecture` | platform | the reasoning, standards, stories |
 
 ## Consequences
 - ✅ A module release, an account change and an application deploy never share a history or a permission set.
